@@ -1,0 +1,281 @@
+LAB & LOGIC — HLTD REVIEW CONVERSATION
+Started: 2026-12-15 21:27:09 -06:00
+Coverage: First design discussion through the closure of Issue #1.
+
+This is an edited, redacted dialogue for future readers, not a verbatim
+export. Repeated prompts and routine updates are condensed. Private file
+locations, personal information, internal notes, and operational details
+are omitted. The published HLTD is the source of truth for the design.
+
+Design and approval record:
+  https://github.com/breierron/kriyastack-trivia/issues/1
+Published HLTD:
+  https://github.com/breierron/kriyastack-trivia/blob/main/docs/trivia-game-hltd.md
+Transcript scope:
+  https://github.com/breierron/kriyastack-trivia/issues/6
+
+
+1. FROM A CONCEPT PDF TO A REVIEWABLE PLAN
+
+Owner: I want to build an application with you. I have a high-level
+technical document. Read it, help me plan the work and milestones, and
+keep a complete HLTD in the repository.
+
+Sūtra: The concept PDF describes a local browser game that can later move
+to Google Cloud. The important boundary is that the GUI does not know
+where questions are stored. It calls the API; the API selects questions
+and scores rounds.
+
+Owner: Is Issue #1 where we finish the design and break down all the work?
+
+Sūtra: Yes. #1 is for the authoritative design, the roadmap, and work
+tracking. It does not authorize building or deploying the game.
+
+Owner: I want a multi-module project, with the backend and GUI in
+separate modules.
+
+Sūtra: Keep the sources separate. For local play, one startup command
+can serve both. A separate source module does not have to mean a
+separate deployed service.
+
+Owner: It will run on GCP. I want to keep it slim and cheap. Does that
+help pick the technology?
+
+Sūtra: Yes. Start with one Cloud Run service that can scale to zero,
+with no always-on database or separate frontend host. The initial
+proposal was Express and a plain JavaScript GUI, loading a small
+question bank from a file.
+
+
+2. STORAGE TRADEOFFS, QUESTION THEME, AND THE FINAL STACK
+
+Owner: I was considering Apache Iceberg in the storage layer. What
+would it mean for the backend?
+
+Sūtra: The game API and scoring would not have to change. What changes
+is the provider that loads questions. A live BigQuery query would add
+query permissions and a cache. An alternate approach would export an
+Iceberg-managed bank to a file the game could read independently.
+
+Owner: I'd like the theme to be laboratory sciences and computer
+engineering.
+
+Sūtra: We called it Lab & Logic. The examples ranged from measuring
+mass and identifying a CPU to interpreting measurement precision and
+understanding parity errors. Difficulty remains the setup choice;
+players don't need to pick a subject.
+
+Owner: At first, I want the backend to query Iceberg directly. Use
+Node.js and Express, plain HTML/CSS/JavaScript, and let players restart
+if a cloud instance loses an active round.
+
+Sūtra: I recorded those choices. A live query would be for loading the
+bank, not for each question or answer. How question edits become
+visible would determine the cache refresh policy.
+
+Owner: I want to point the local GUI at the cloud backend. We also
+need deployment tickets, endpoint and cloud-product choices, and names
+for the components. One of our goals is to keep the cloud side cheap.
+
+Sūtra: Keep the same-origin API default with a configurable cloud path.
+A full local-GUI round is a cloud acceptance test, not just a successful
+API request. We discussed the round routes and the services a BigQuery
+deployment would need, as well as avoiding paid queries during play.
+
+Owner: That feels like overkill. Can Python ingest Parquet files?
+
+Sūtra: Yes. PyArrow reads standalone Parquet directly. For a small
+question bank, Python and FastAPI can load one file from disk locally
+or from a private Cloud Storage object on GCP. Parquet is a file
+format; Iceberg tracks the files and changes that make up a table.
+Reading arbitrary Parquet files from an Iceberg table would not
+reconstruct the table reliably.
+
+Owner: I like the stack change.
+
+Sūtra: The launch stack is now Python, FastAPI, and PyArrow, with a
+standalone Parquet bank. BigQuery and Iceberg are out for launch.
+The plain JavaScript GUI, its separation from the API, and in-memory
+rounds with a restart path stay.
+
+
+3. OWNER-ONLY ACCESS, QUESTION SELECTION, AND THE ROADMAP
+
+Owner: For now, keep the cloud version owner-only.
+
+Sūtra: Neither the hosted GUI nor the API should be public. For local
+testing, an authenticated loopback proxy can relay API requests
+without giving the browser a Google credential. The backend runtime
+identity reads the private bank; the owner's invocation access is
+separate.
+
+Owner: Generate 25 questions for each difficulty. Choose a random
+offset, then ask five from there.
+
+Sūtra: Should selection wrap at the end of the bank?
+
+Owner: Wrap.
+
+Sūtra: Choose uniformly among positions 0 through 24 for the selected
+difficulty. Take five in stored order, cycling back to the first
+position if necessary. Starting at 23 gives 23, 24, 0, 1, 2. That
+replaces the earlier proposal to draw five questions independently.
+A review set of 75 questions covered both subjects and all difficulties.
+
+Owner: Can we deploy the backend first, then move the frontend?
+
+Sūtra: Yes. Prove the backend first with the local GUI, then add hosted
+GUI delivery to the same Cloud Run service. The roadmap is:
+  1. Playable Local Trivia: finish and replay at every difficulty.
+  2. Trivia Backend on Google Cloud: play from the local GUI against
+     a private cloud API that reads the pinned Parquet bank.
+  3. Lab & Logic Hosted on Google Cloud: prove owner-only browser
+     sign-in, then host the GUI, retest local play, and verify rollback.
+
+
+4. REVIEW, DIAGRAMS, AND THE HOSTED SIGN-IN RISK
+
+Owner: First complete the HLTD under #1. Create a PDF with the
+application and roadmap diagrams and open it for review. Then make
+one tracking issue per milestone to break down implementation tasks.
+Please ask Dharma to review #1 and all the comments.
+
+Sūtra: Dharma found the design could move forward, but the Issue body
+still described the old stack and two milestones. I reconciled it with
+the later decisions: Markdown stays authoritative, the PDF is a review
+copy, and the tracking issues come after the PDF review go-ahead.
+
+Owner: Approved. I want this PDF attached to all three tracking issues.
+
+Sūtra: Approval was verified on #1. Karma drafted the Markdown and
+README link. I generated and opened the PDF, including the architecture
+and roadmap diagrams. Milestone and tracking creation waited for the
+separate review go-ahead.
+
+Owner: Cloud authentication is the biggest architectural risk.
+Same-origin GUI and API doesn't automatically authenticate a browser.
+Stage 3 may need more infrastructure than planned. Have Karma prove
+the browser approach before committing to that implementation.
+
+Sūtra: Agreed. Working CLI or proxy access in Stage 2 doesn't prove
+that a normal browser can load the hosted GUI and call the API.
+Stage 3 needs a separately approved proof: owner sign-in, denial for
+anonymous and non-owner callers, a full browser round, continued
+local-to-cloud play, and documented cost and rollback.
+
+
+5. SETTLING THE OPEN CHOICES DURING AUTH RESEARCH
+
+Owner: Can we settle the other open choices while Karma researches?
+
+Owner: Use Lab & Logic for launch, and require both subjects in every
+round. Accept the draft round API and local startup approach. Manually
+validate and publish versioned Parquet, pin the deployed version, and
+start with a US$5 monthly GCP budget alert.
+
+Sūtra: Validate both-subject coverage at every starting position,
+instead of filtering or redrawing during play. The API starts a round,
+reads the current question without advancing, accepts an answer, and
+returns the final score. The GUI holds an opaque round ID. Retrying
+the same accepted answer cannot score it twice. Retain the previous
+tested bank for rollback. The budget alert does not cap charges.
+
+Sūtra: Karma found that direct Cloud Run IAP is a candidate for browser
+sign-in without a separate load balancer. It has not been verified in
+this project. If the proof is not acceptable, keep the private backend
+and local GUI and defer hosted play.
+
+Owner: Let's discuss the Parquet field names.
+
+Sūtra: Use one row per question: question_id, difficulty, position,
+subject, prompt, choices, and correct_choice_id. Choices stay in
+display order, each with a choice_id and text. Keep exactly four
+choices for launch. The API keeps its camelCase response fields and
+doesn't send the answer key. Pin the version outside the row data.
+
+Owner: These look good.
+
+Sūtra: The agreed schema describes the stored bank separately from the
+player-facing API. Stable IDs identify questions; positions determine
+selection order and can change between bank versions.
+
+Owner: Let's call the GCP project lab-and-logic-dev. It doesn't exist yet.
+
+Sūtra: Use that as the preferred project ID, subject to availability.
+
+Owner: Can we settle expiry, display-name length, in-memory capacity,
+and local defaults?
+
+Sūtra: Yes. I proposed 30-minute expiry, 1–40 characters after trimming,
+a capacity of 100 unexpired rounds per backend process, and local
+startup on the loopback address at port 8000.
+
+Owner: Use those defaults.
+
+Sūtra: Only a newly accepted answer extends expiry; reads and retries
+don't. The final answer starts the 30-minute results window. At
+capacity, decline new rounds without evicting current ones. The local
+command is python -m trivia, using 127.0.0.1:8000 and
+data\questions.parquet by default. Allow port and file overrides.
+
+Owner: For rollout, use us-central1, the proposed resource names,
+Google buildpacks, and try the gcloud Cloud Run proxy first.
+
+Sūtra: The planned service is lab-and-logic, the runtime account is
+lab-and-logic-runtime, and the proposed private bucket is
+lab-and-logic-dev-questions, subject to availability. Deploy from
+source with Cloud Build and Artifact Registry. Stage 2 must still
+prove the authenticated relay, read-only access, rollback, and
+actual behavior across instances. Nothing has been provisioned.
+
+
+6. ROADMAP TRACKING, PDF V5, AND PUBLICATION
+
+Owner: I like the revised document. What comment do you need?
+
+Sūtra: Record your approval of PDF v5 on #1, with permission to create
+the three milestones and tracking issues and attach the reviewed PDF
+to each. That approval is for planning and tracking only.
+
+Owner: Posted.
+
+Sūtra: I verified the approval and created:
+  #2 — Stage 1: Playable Local Trivia
+       https://github.com/breierron/kriyastack-trivia/issues/2
+  #3 — Stage 2: Trivia Backend on Google Cloud
+       https://github.com/breierron/kriyastack-trivia/issues/3
+  #4 — Stage 3: Lab & Logic Hosted on Google Cloud
+       https://github.com/breierron/kriyastack-trivia/issues/4
+Each has a task breakdown and completion checks. #3 is blocked by #2,
+and #4 by #3. The HLTD links the roadmap records.
+
+Owner: Attach the PDF to all three tracking issues.
+
+Owner: Can we close #1? Can you publish the HLTD and README?
+
+Sūtra: Close #1 only when the design is on the default branch and the
+attachments are verified. Karma opened a documentation-only PR.
+Dharma found a PR-description phrase that GitHub interpreted as an
+instruction to close #1 automatically.
+
+Owner: I attached v5 to all three issues as comments.
+
+Sūtra: I verified that the three attachments match the approved PDF
+byte for byte and recorded that on #1. Karma corrected the PR
+description; Dharma approved the current revision, leaving the merge
+decision to you.
+
+Owner: Merged.
+
+Sūtra: The HLTD and README are on main. I verified the completed
+acceptance criteria and closed #1. The three delivery tasks remain in
+Backlog and require their own approval before any implementation.
+
+Publication PR:
+  https://github.com/breierron/kriyastack-trivia/pull/5
+Final review:
+  https://github.com/breierron/kriyastack-trivia/pull/5#issuecomment-7759620269
+PDF attachment verification:
+  https://github.com/breierron/kriyastack-trivia/issues/1#issuecomment-7759576602
+
+End of transcript.

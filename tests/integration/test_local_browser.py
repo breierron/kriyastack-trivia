@@ -1,6 +1,7 @@
 """Opt-in real Chromium tests. Requires the owner-reviewed local bank."""
 
 import http.client
+import io
 import os
 from pathlib import Path
 import re
@@ -11,6 +12,7 @@ import tempfile
 import time
 import unittest
 from contextlib import contextmanager
+from unittest.mock import Mock
 
 from playwright.sync_api import Error as BrowserError, sync_playwright
 
@@ -94,7 +96,9 @@ class LocalBrowserTests(unittest.TestCase):
             yield page
         except BrowserError:
             # Browser diagnostics can include API URLs, DOM text and submitted values.
-            self.fail("A Chromium operation failed (details omitted to protect test data).")
+            raise self.failureException(
+                "A Chromium operation failed (details omitted to protect test data)."
+            ) from None
         finally:
             context.close()
 
@@ -241,3 +245,22 @@ class LocalBrowserTests(unittest.TestCase):
                     self.assertEqual(response.status, 404)
                 self.start_round(page, "hard")
                 self.question(page, 1)
+
+
+class BrowserFailureRedactionTests(unittest.TestCase):
+    def test_unittest_redaction_omits_raw_playwright_diagnostics(self):
+        harness = LocalBrowserTests("test_default_play_and_replay_at_each_difficulty")
+        harness.browser = Mock()
+        diagnostic = "synthetic Playwright diagnostic sentinel"
+
+        def forced_failure():
+            with harness.isolated_page():
+                raise BrowserError(diagnostic)
+
+        stream = io.StringIO()
+        result = unittest.TextTestRunner(stream=stream).run(unittest.FunctionTestCase(forced_failure))
+        output = stream.getvalue()
+        self.assertEqual(len(result.failures), 1)
+        self.assertEqual(len(result.errors), 0)
+        self.assertIn("A Chromium operation failed (details omitted to protect test data).", output)
+        self.assertFalse(diagnostic in output, "unittest printed the underlying browser diagnostic")

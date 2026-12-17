@@ -144,13 +144,18 @@ seconds, and an offset draw called with the exclusive limit `25`.
 ![KARMA कर्म — Karma, lemma karman. Dictionary gloss: action, work, deed, function, duty, practice. A light Wiki and document header using the Karma role icon; project metaphor: ascending steps for approved implementation.](https://raw.githubusercontent.com/breierron/kriyastack/main/assets/headers/karma-wiki-light.svg)
 
 Stage 2 uses the API-only ASGI factory `trivia.cloud:create_app`. Configure
-all three values in the revision; missing or invalid settings prevent startup:
+all three values in the revision:
 
 | Environment variable | Value |
 | --- | --- |
 | `TRIVIA_BANK_BUCKET` | Private bucket name, without `gs://` |
 | `TRIVIA_BANK_OBJECT` | Exact object name, including any prefix |
 | `TRIVIA_BANK_GENERATION` | Exact positive decimal object generation, not `latest` |
+
+Startup rejects missing, empty, or whitespace-only bucket and object names.
+It also rejects a generation that is missing, contains anything other than
+ASCII digits, or is not greater than zero. Startup does not fully validate
+nonblank bucket or object names or check whether the pinned object exists.
 
 The factory is separate from `python -m trivia`, which still starts the local
 GUI and uses its local Parquet path. The cloud factory serves no GUI or bank

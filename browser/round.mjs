@@ -1,12 +1,14 @@
 const byId = (id) => document.getElementById(id);
 const ui = Object.fromEntries([
   "setup", "display-name", "display-name-error", "difficulty", "difficulty-error",
-  "start", "question", "progress", "prompt",
+  "start", "start-label", "question", "progress", "progress-segments", "prompt",
   "choices", "answer-fields", "submit-answer", "result", "score", "replay",
+  "score-intro", "score-count", "score-total", "score-summary",
   "status", "recovery", "retry", "restart",
 ].map((id) => [id, byId(id)]));
 
 const difficulties = new Set(["easy", "medium", "hard"]);
+const roundSize = 5;
 const staleAnswer = new Set(["ANSWER_ALREADY_ACCEPTED", "QUESTION_NOT_CURRENT"]);
 const accessError = "Owner access could not be established. Check access before retrying.";
 let roundId;
@@ -118,9 +120,12 @@ function reset() {
   ui.setup.reset();
   setSetupError("display-name", "");
   setSetupError("difficulty", "");
-  ui.start.textContent = "Start round";
+  ui["start-label"].textContent = "Start round";
   ui.choices.replaceChildren();
-  ui.prompt.textContent = ui.progress.textContent = ui.score.textContent = "";
+  ui["progress-segments"].replaceChildren();
+  for (const id of ["prompt", "progress", "score-intro", "score-count", "score-total", "score-summary"]) {
+    ui[id].textContent = "";
+  }
   clearRecovery();
   show("setup");
   controls();
@@ -153,7 +158,7 @@ async function run(action) {
 async function start(name, difficulty) {
   try {
     const created = await request("", "POST", { displayName: name, difficulty });
-    if (typeof created.roundId !== "string" || !created.roundId || created.totalQuestions !== 5) {
+    if (typeof created.roundId !== "string" || !created.roundId || created.totalQuestions !== roundSize) {
       throw new Error("Invalid start response");
     }
     roundId = created.roundId;
@@ -169,7 +174,7 @@ async function start(name, difficulty) {
       ui.status.textContent = accessError;
     } else {
       ui.status.textContent = "The start could not be confirmed. Choose Start fresh to try a new round.";
-      ui.start.textContent = "Start fresh";
+      ui["start-label"].textContent = "Start fresh";
     }
     return;
   }
@@ -179,6 +184,11 @@ async function start(name, difficulty) {
 function renderQuestion(state) {
   questionId = state.questionId;
   ui.progress.textContent = `Question ${state.questionNumber} of ${state.totalQuestions}`;
+  ui["progress-segments"].replaceChildren(...Array.from({ length: roundSize }, (_, index) => {
+    const segment = document.createElement("span");
+    if (index < state.questionNumber) segment.className = "reached";
+    return segment;
+  }));
   ui.prompt.textContent = state.prompt;
   ui.choices.replaceChildren(...state.choices.map(({ choiceId, text }) => {
     const label = document.createElement("label");
@@ -217,7 +227,10 @@ async function readCurrent(afterEarlyResult = false) {
 async function readResult() {
   try {
     const result = await request("/result");
-    ui.score.textContent = `${displayName}, you scored ${result.correctCount} out of ${result.totalQuestions}.`;
+    ui["score-intro"].textContent = `Here’s your score, ${displayName}.`;
+    ui["score-count"].textContent = result.correctCount;
+    ui["score-total"].textContent = ` / ${result.totalQuestions}`;
+    ui["score-summary"].textContent = `${result.correctCount} out of ${result.totalQuestions} questions correct.`;
     ui.choices.replaceChildren();
     clearRecovery();
     show("result");

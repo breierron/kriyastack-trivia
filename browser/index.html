@@ -9,44 +9,103 @@
   <script type="module" src="./round.mjs"></script>
 </head>
 <body>
-  <main>
-    <h1>Lab &amp; Logic</h1>
-    <form id="setup" autocomplete="off" novalidate>
-      <h2>Start a round</h2>
-      <label for="display-name">Display name (1–40 characters)</label>
-      <input id="display-name" type="text" autocomplete="off" required>
-      <p id="display-name-error" class="setup-error" hidden></p>
-      <label for="difficulty">Difficulty</label>
-      <select id="difficulty" autocomplete="off" required>
-        <option value="">Choose a difficulty</option>
-        <option value="easy">Easy</option>
-        <option value="medium">Medium</option>
-        <option value="hard">Hard</option>
-      </select>
-      <p id="difficulty-error" class="setup-error" hidden></p>
-      <button id="start" type="submit">Start round</button>
-    </form>
-
-    <form id="question" autocomplete="off" hidden>
-      <h2 id="progress" tabindex="-1"></h2>
-      <fieldset id="answer-fields">
-        <legend id="prompt"></legend>
-        <div id="choices"></div>
-      </fieldset>
-      <button id="submit-answer" type="submit" disabled>Submit answer</button>
-    </form>
-
-    <section id="result" hidden>
-      <h2 id="score" tabindex="-1"></h2>
-      <button id="replay" type="button">Replay</button>
-    </section>
-
-    <p id="status" role="status"></p>
-    <div id="recovery" hidden>
-      <button id="retry" type="button" hidden>Retry</button>
-      <button id="restart" type="button">Return to setup</button>
+  <header class="masthead">
+    <div class="frame brand">
+      <svg class="brand-icon" viewBox="0 0 32 32" aria-hidden="true" fill="none"
+           stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 7h6m-5 0v7L8 23a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2l-5-9V7M10 20h10m0-10h4m-3 4h4m-2 4h3"/>
+      </svg>
+      <h1>Lab &amp; Logic</h1>
+      <span class="edition">Local trivia</span>
     </div>
-    <noscript>Enable JavaScript to play Lab &amp; Logic.</noscript>
+  </header>
+  <main class="frame">
+    <p class="theme">Field Notebook</p>
+    <div class="notebook">
+      <div class="play-panel">
+        <form id="setup" autocomplete="off" novalidate>
+          <p class="eyebrow">01 / Setup</p>
+          <h2>Start a round</h2>
+          <p class="intro">Enter a display name and choose a difficulty.</p>
+          <label for="display-name">Display name <span class="hint">(1–40 characters)</span></label>
+          <input id="display-name" type="text" autocomplete="off" required>
+          <p id="display-name-error" class="setup-error" hidden></p>
+          <label for="difficulty">Difficulty</label>
+          <select id="difficulty" autocomplete="off" required>
+            <option value="">Choose a difficulty</option>
+            <option value="easy">Easy</option>
+            <option value="medium">Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+          <p id="difficulty-error" class="setup-error" hidden></p>
+          <button id="start" class="action" type="submit">
+            <span id="start-label">Start round</span><span aria-hidden="true">→</span>
+          </button>
+        </form>
+
+        <form id="question" autocomplete="off" hidden>
+          <p class="eyebrow">02 / Question</p>
+          <h2 id="progress" tabindex="-1"></h2>
+          <div id="progress-segments" aria-hidden="true"></div>
+          <fieldset id="answer-fields">
+            <legend id="prompt"></legend>
+            <div id="choices"></div>
+          </fieldset>
+          <button id="submit-answer" class="action" type="submit" disabled>
+            Submit answer<span aria-hidden="true">→</span>
+          </button>
+        </form>
+
+        <section id="result" hidden>
+          <p class="eyebrow">03 / Score</p>
+          <h2 id="score" tabindex="-1" aria-describedby="score-summary">Round complete</h2>
+          <p id="score-intro" class="intro"></p>
+          <div class="score-card">
+            <p class="eyebrow">Correct answers</p>
+            <p class="score-number" aria-hidden="true"><strong id="score-count"></strong><span id="score-total"></span></p>
+            <p id="score-summary"></p>
+          </div>
+          <button id="replay" class="action" type="button">Replay<span aria-hidden="true">↻</span></button>
+        </section>
+
+        <p id="status" role="status"></p>
+        <div id="recovery" hidden>
+          <button id="retry" type="button" hidden>Retry</button>
+          <button id="restart" type="button">Return to setup</button>
+        </div>
+        <noscript>Enable JavaScript to play Lab &amp; Logic.</noscript>
+      </div>
+      <div class="plate" aria-hidden="true">
+        <p class="plate-tag">Notebook plate / 01</p>
+        <svg class="plate-art" viewBox="0 0 320 210" fill="none">
+          <g stroke="#779991">
+            <path stroke-dasharray="4 5" d="M10 22V10h12m276 0h12v12m0 166v12h-12m-276 0H10v-12M30 106h260M160 20v170"/>
+            <circle cx="160" cy="106" r="85"/>
+          </g>
+          <g stroke="#b0f1db" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M75 39h39m-30 0v44l-31 51a15 15 0 0 0 13 22h57a15 15 0 0 0 13-22l-31-51V39"/>
+            <rect x="196" y="72" width="68" height="70" rx="10"/>
+            <path d="M196 93h-21l-15 13h-21m57 14h-21l-15 13h-13m62-61V50h-18m39 22V40m21 32V56h25m-12 37h23m-23 27h23m-36 22v19h25m-46-19v34m-21-34v22h-18"/>
+          </g>
+          <g stroke="#79cdb2" stroke-width="3" stroke-linecap="round">
+            <path d="M76 50h12m-12 13h12m-12 13h12m-23 41c25-17 31 15 55-1"/>
+            <rect x="213" y="89" width="34" height="36" rx="4"/>
+          </g>
+          <path d="M220 108h5l5-8 5 14 4-7h4" stroke="#ffd095" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <g fill="#ffd095">
+            <circle cx="84" cy="137" r="3"/><circle cx="107" cy="132" r="4"/>
+            <circle cx="191" cy="50" r="4"/><circle cx="230" cy="40" r="4"/><circle cx="276" cy="56" r="4"/>
+            <circle cx="287" cy="93" r="4"/><circle cx="287" cy="120" r="4"/><circle cx="276" cy="161" r="4"/>
+            <circle cx="230" cy="176" r="4"/><circle cx="191" cy="164" r="4"/>
+          </g>
+        </svg>
+        <div class="plate-caption">
+          <p class="plate-kicker">Lab science / Computer engineering</p>
+          <p class="plate-title">From bench to board.</p>
+          <p class="plate-note">Two disciplines, one round of trivia.</p>
+        </div>
+      </div>
+    </div>
   </main>
 </body>
 </html>

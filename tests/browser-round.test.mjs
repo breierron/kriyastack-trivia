@@ -180,6 +180,8 @@ test("plays five questions with one PUT and read per answer and replays fresh", 
     assert.equal(nodes.question.hidden, false);
     assert.equal(nodes.result.hidden, true);
     assert.equal(nodes.progress.textContent, `Question ${n} of 5`);
+    assert.equal(nodes["progress-segments"].children.length, 5);
+    assert.equal(nodes["progress-segments"].children.filter((segment) => segment.className === "reached").length, n);
     assert.equal(nodes.prompt.textContent, question(n).prompt);
     assert.equal(nodes.choices.children.length, 4);
     assert.equal(nodes.choices.children[2].children[1].textContent, question(n).choices[2].text);
@@ -191,7 +193,10 @@ test("plays five questions with one PUT and read per answer and replays fresh", 
   }
   assert.equal(nodes.result.hidden, false);
   assert.equal(nodes.question.hidden, true);
-  assert.equal(nodes.score.textContent, `${player}, you scored 3 out of 5.`);
+  assert.equal(nodes["score-intro"].textContent, `Here’s your score, ${player}.`);
+  assert.equal(nodes["score-count"].textContent, 3);
+  assert.equal(nodes["score-total"].textContent, " / 5");
+  assert.equal(nodes["score-summary"].textContent, "3 out of 5 questions correct.");
   assert.deepEqual(calls.map(({ method, url }) => [method, url.slice(origin.length)]), [
     ["POST", root], ["GET", `${root}/current-question`],
     ...Array.from({ length: 5 }, (_, i) => [
@@ -204,7 +209,10 @@ test("plays five questions with one PUT and read per answer and replays fresh", 
   nodes.replay.fire("click");
   assert.equal(nodes.setup.hidden, false);
   assert.equal(nodes["display-name"].value, "");
-  assert.equal(nodes.score.textContent, "");
+  for (const id of ["score-intro", "score-count", "score-total", "score-summary"]) {
+    assert.equal(nodes[id].textContent, "");
+  }
+  assert.equal(nodes["progress-segments"].children.length, 0);
   assert.equal(calls.length, 13);
   game.reply({ ...startReply, roundId: "fresh-round" }, 201);
   game.reply(question(1));
@@ -224,7 +232,7 @@ test("configured API base works and a lost start needs an explicit fresh POST", 
   await beginning;
   assert.equal(game.calls.length, 1);
   assert.equal(game.calls[0].url, "http://127.0.0.1:9000/relay" + root);
-  assert.equal(game.nodes.start.textContent, "Start fresh");
+  assert.equal(game.nodes["start-label"].textContent, "Start fresh");
   assert.equal(game.nodes.setup.hidden, false);
   game.reply(startReply, 201);
   game.reply(question(1));

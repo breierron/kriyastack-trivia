@@ -37,6 +37,11 @@ in-progress rounds are not saved.
 For example, `python -m trivia --port 8001 --bank-path data/questions.parquet`
 serves the GUI at `http://127.0.0.1:8001`.
 
+The local GUI uses [Field Notebook](https://github.com/breierron/kriyastack-trivia/issues/25#issuecomment-7823618965):
+the lab-and-computing illustration sits beside the game on desktop and
+below the controls on phones. Progress and the final score are given in
+text as well as shown graphically.
+
 ### Real-browser validation
 
 With the authorized bank in place, an active virtual environment, a free
@@ -53,8 +58,11 @@ The opt-in suite starts and stops its own loopback servers and uses fresh
 headless Chromium contexts. It plays and replays all three difficulties,
 drops a response after the real API accepts an answer, and restarts the
 process to verify lost-round recovery. It also checks both overrides, GUI
-asset boundaries, API response fields, and browser storage. Do not publish
-browser traces, screenshots, response bodies, or other bank or player data.
+asset boundaries, API response fields, browser storage, and the Field
+Notebook layout, keyboard focus, and touch targets. Use an isolated
+checkout with a synthetic bank and player name for publishable screenshots;
+do not publish traces, screenshots, responses, or other data from the
+owner-reviewed bank or from real players.
 
 > **Revision (2026-12-17):** Karma — implementation; authenticated account
 > `@breierron`. [#12](https://github.com/breierron/kriyastack-trivia/issues/12)

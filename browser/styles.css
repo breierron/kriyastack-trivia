@@ -1,0 +1,48 @@
+:root {
+  color-scheme: light dark;
+  font: 1.125rem/1.5 system-ui, sans-serif;
+}
+
+main {
+  max-width: 36rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+  overflow-wrap: anywhere;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+input, select, button {
+  font: inherit;
+}
+
+input[type="text"], select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 1rem;
+  padding: .4rem;
+}
+
+fieldset {
+  min-inline-size: 0;
+  margin: 0 0 1rem;
+}
+
+#choices label {
+  display: flex;
+  gap: .5rem;
+  align-items: baseline;
+  padding: .4rem 0;
+}
+
+button {
+  padding: .4rem .8rem;
+  margin-bottom: .4rem;
+}
+
+#status:empty {
+  margin: 0;
+}

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="trivia-api-base" content="">
+  <title>Lab &amp; Logic</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./round.mjs"></script>
+</head>
+<body>
+  <main>
+    <h1>Lab &amp; Logic</h1>
+    <form id="setup" autocomplete="off" novalidate>
+      <h2>Start a round</h2>
+      <label for="display-name">Display name (1–40 characters)</label>
+      <input id="display-name" type="text" autocomplete="off" required>
+      <label for="difficulty">Difficulty</label>
+      <select id="difficulty" autocomplete="off" required>
+        <option value="">Choose a difficulty</option>
+        <option value="easy">Easy</option>
+        <option value="medium">Medium</option>
+        <option value="hard">Hard</option>
+      </select>
+      <button id="start" type="submit">Start round</button>
+    </form>
+
+    <form id="question" autocomplete="off" hidden>
+      <h2 id="progress" tabindex="-1"></h2>
+      <fieldset id="answer-fields">
+        <legend id="prompt"></legend>
+        <div id="choices"></div>
+      </fieldset>
+      <button id="submit-answer" type="submit" disabled>Submit answer</button>
+    </form>
+
+    <section id="result" hidden>
+      <h2 id="score" tabindex="-1"></h2>
+      <button id="replay" type="button">Replay</button>
+    </section>
+
+    <p id="status" role="status"></p>
+    <div id="recovery" hidden>
+      <button id="retry" type="button" hidden>Retry</button>
+      <button id="restart" type="button">Return to setup</button>
+    </div>
+    <noscript>Enable JavaScript to play Lab &amp; Logic.</noscript>
+  </main>
+</body>
+</html>

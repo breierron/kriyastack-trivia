@@ -6,6 +6,66 @@ The trivia project owns the game and uses Kriya Stack's engineering workflow.
 See the [Trivia Game high-level technical design and delivery roadmap](docs/trivia-game-hltd.md)
 for the local-first design and the staged path to Google Cloud.
 
+## Play locally
+
+![KARMA कर्म — Karma, lemma karman. Dictionary gloss: action, work, deed, function, duty, practice. A light Wiki and document header using the Karma role icon; project metaphor: ascending steps for approved implementation.](https://raw.githubusercontent.com/breierron/kriyastack/main/assets/headers/karma-wiki-light.svg)
+
+Use Python 3.11 or later in an active virtual environment. From a clean
+checkout, follow [#9's authorized seed-bank handoff](docs/local-seed-bank.md)
+to obtain the exact reviewed bank from the owner and place it at the ignored
+`data/questions.parquet` path. Do not copy it into `browser/` or commit it.
+
+From the repository root:
+
+```shell
+python -m pip install -r requirements.txt
+python -m trivia
+```
+
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). The launcher serves the
+GUI and same-origin round API in one loopback process. The default bank path
+is relative to the repository root, not the shell's working directory. No
+cloud setup or credentials are required. Stop the process with Ctrl+C;
+in-progress rounds are not saved.
+
+- `--port 8001` uses a different available loopback port.
+- `--bank-path path/to/questions.parquet` uses another authorized local file.
+  An override can be absolute or relative to the shell's working directory.
+  If the bank is missing or invalid, the GUI still loads, but a round cannot
+  start.
+
+For example, `python -m trivia --port 8001 --bank-path data/questions.parquet`
+serves the GUI at `http://127.0.0.1:8001`.
+
+### Real-browser validation
+
+With the authorized bank in place, an active virtual environment, a free
+port 8000, and a machine that supports Playwright's Chromium (including its
+system browser dependencies), run from the repository root:
+
+```shell
+python -m pip install -r requirements-browser-test.txt
+python -m playwright install chromium
+python -B -m unittest discover -s tests/integration -v
+```
+
+The opt-in suite starts and stops its own loopback servers and uses fresh
+headless Chromium contexts. It plays and replays all three difficulties,
+drops a response after the real API accepts an answer, and restarts the
+process to verify lost-round recovery. It also checks both overrides, GUI
+asset boundaries, API response fields, and browser storage. Do not publish
+browser traces, screenshots, response bodies, or other bank or player data.
+
+> **Revision (2026-12-17):** Karma — implementation; authenticated account
+> `@breierron`. [#12](https://github.com/breierron/kriyastack-trivia/issues/12)
+> adds a supported launch and validation path to the component handoffs below.
+> The launcher composes the existing modules, allowlists only the three GUI
+> files, and leaves round state with the API. Sources: #9–#12 and
+> [HLTD §5](docs/trivia-game-hltd.md#5-startup-cloud-operation-and-safeguards).
+> Status: local guidance only; the seed still requires owner authorization,
+> no hosted behavior was tested, and Mānava retains approval, publication, and
+> merge authority.
+
 ## Browser module validation
 
 The browser entry point is `browser/index.html`. Its `trivia-api-base` meta
@@ -17,7 +77,7 @@ Do not put credentials in this setting.
 Run `node --test tests/browser-round.test.mjs` from the repository root with
 Node.js. The tests drive the browser script through stubbed DOM events and
 REST responses; no packages, bank, or running API are needed. Real-backend
-wiring and the integrated browser run are tracked in [#12](https://github.com/breierron/kriyastack-trivia/issues/12).
+wiring and the integrated browser suite are covered above.
 
 ## Local question bank (backend development)
 

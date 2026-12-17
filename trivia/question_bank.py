@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
 from types import MappingProxyType
+from typing import BinaryIO
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -171,9 +172,10 @@ def validate_question_bank(table: pa.Table) -> QuestionBank:
     return MappingProxyType(ordered)
 
 
-def _read_bank(path: Path) -> QuestionBank:
+def read_parquet_bank(source: BinaryIO) -> QuestionBank:
+    """Read and validate a binary Parquet source without exposing its contents."""
     try:
-        with path.open("rb") as source, pq.ParquetFile(source) as parquet:
+        with pq.ParquetFile(source) as parquet:
             if not _required_fields_match(parquet.schema_arrow, BANK_SCHEMA):
                 raise BankValidationError("Incompatible question bank schema.")
             if parquet.metadata.num_rows != len(DIFFICULTIES) * QUESTIONS_PER_DIFFICULTY:
@@ -182,6 +184,15 @@ def _read_bank(path: Path) -> QuestionBank:
     except (OSError, ValueError, pa.ArrowException):
         pass
     # Do not expose paths or validation details, even via the exception chain.
+    raise BankUnavailableError("Question bank is unavailable.")
+
+
+def _read_bank(path: Path) -> QuestionBank:
+    try:
+        with path.open("rb") as source:
+            return read_parquet_bank(source)
+    except (OSError, ValueError):
+        pass
     raise BankUnavailableError("Question bank is unavailable.")
 
 

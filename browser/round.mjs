@@ -105,6 +105,14 @@ function setSetupError(fieldId, message) {
   }
 }
 
+function recheckSetupError(fieldId, message) {
+  const error = ui[`${fieldId}-error`];
+  if (!error.hidden && error.textContent !== message) {
+    setSetupError(fieldId, message);
+    ui.status.textContent = "";
+  }
+}
+
 function reset() {
   roundId = displayName = questionId = pendingAnswer = undefined;
   ui.setup.reset();
@@ -259,8 +267,14 @@ ui.setup.addEventListener("submit", (event) => {
   setSetupError("display-name", nameMessage);
   setSetupError("difficulty", difficultyMessage);
   if (nameMessage || difficultyMessage) {
-    ui.status.textContent = "";
-    (nameMessage ? ui["display-name"] : ui.difficulty).focus();
+    const firstInvalid = nameMessage ? ui["display-name"] : ui.difficulty;
+    if (document.activeElement === firstInvalid) {
+      // A description change on an already-focused control may go unannounced.
+      ui.status.textContent = [nameMessage, difficultyMessage].filter(Boolean).join(" ");
+    } else {
+      ui.status.textContent = "";
+      firstInvalid.focus();
+    }
     return;
   }
   return run(() => start(name, difficulty));
@@ -268,14 +282,10 @@ ui.setup.addEventListener("submit", (event) => {
 
 // Before the first invalid submit, let players fill in the form without errors.
 ui["display-name"].addEventListener("input", () => {
-  if (!ui["display-name-error"].hidden) {
-    setSetupError("display-name", nameError(ui["display-name"].value.trim()));
-  }
+  recheckSetupError("display-name", nameError(ui["display-name"].value.trim()));
 });
 ui.difficulty.addEventListener("change", () => {
-  if (!ui["difficulty-error"].hidden) {
-    setSetupError("difficulty", difficultyError(ui.difficulty.value));
-  }
+  recheckSetupError("difficulty", difficultyError(ui.difficulty.value));
 });
 
 ui.choices.addEventListener("change", controls);

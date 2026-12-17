@@ -163,6 +163,7 @@ class LocalBrowserTests(unittest.TestCase):
                     start = page.get_by_role("button", name="Start round")
                     name_error = page.locator("#display-name-error")
                     difficulty_error = page.locator("#difficulty-error")
+                    status = page.get_by_role("status")
 
                     expect(name_error).to_be_hidden()
                     expect(difficulty_error).to_be_hidden()
@@ -172,6 +173,7 @@ class LocalBrowserTests(unittest.TestCase):
                     page.keyboard.press("Enter")
 
                     expect(name).to_be_focused()
+                    expect(status).to_be_empty()
                     expect(name_error).to_be_in_viewport()
                     expect(difficulty_error).to_be_in_viewport()
                     expect(name).to_have_accessible_description("Enter a display name.")
@@ -182,8 +184,19 @@ class LocalBrowserTests(unittest.TestCase):
                         "document.documentElement.scrollWidth === window.innerWidth"
                     ), "Setup errors caused horizontal overflow")
 
+                    # Reload so Enter from the blank name is the first submit.
+                    page.reload()
+                    page.keyboard.press("Tab")
+                    expect(name).to_be_focused()
+                    page.keyboard.press("Enter")
+                    expect(name).to_be_focused()
+                    expect(status).to_have_text("Enter a display name. Choose a difficulty.")
+                    expect(name).to_have_accessible_description("Enter a display name.")
+                    expect(difficulty).to_have_accessible_description("Choose a difficulty.")
+
                     page.keyboard.type("Browser test")
                     expect(name_error).to_be_hidden()
+                    expect(status).to_be_empty()
                     self.assertIsNone(name.get_attribute("aria-describedby"))
                     self.assertIsNone(name.get_attribute("aria-invalid"))
                     expect(difficulty_error).to_be_visible()

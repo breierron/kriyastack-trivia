@@ -29,13 +29,9 @@ python -m pip install -r requirements.txt
 python -B -m unittest discover -s tests -v
 ```
 
-- **Seed-bank handoff (#9):** Use `trivia.question_bank.BANK_SCHEMA` when
-  constructing the Arrow table. Call `validate_question_bank(table)` before
-  publication; it returns a read-only bank or raises `BankValidationError`.
-  The Parquet schema must use the named fields and required nesting in
-  [HLTD §3](docs/trivia-game-hltd.md#3-bank-and-round-model). Question IDs use
-  URL-unreserved ASCII characters and cannot be `.` or `..`; authors must
-  keep IDs stable across bank versions.
+- **Seed-bank handoff (#9):** Follow the [authorized local setup instructions](docs/local-seed-bank.md)
+  to request the reviewed file from the owner. A clean checkout does not
+  contain the file.
 - **API handoff (#10):** Pass the configured local file path to
   `DiskQuestionBankProvider(path).load()`. The returned mapping holds questions
   indexed by difficulty and stored position, with choices in display order.
@@ -45,5 +41,5 @@ python -B -m unittest discover -s tests -v
   the process; restart to pick up a replacement at that path. Failed loads
   publish nothing, and a later call may retry.
 
-Tests generate synthetic banks in temporary directories. This work does not
-ship a seed file, round engine, API routes, GUI, or cloud provider.
+The bank tests generate synthetic files in temporary directories; no private
+bank is needed to run them.

@@ -66,6 +66,72 @@ browser traces, screenshots, response bodies, or other bank or player data.
 > no hosted behavior was tested, and Mānava retains approval, publication, and
 > merge authority.
 
+## Play through the private Cloud Run proxy (owner only)
+
+![KARMA कर्म — Karma, lemma karman. Dictionary gloss: action, work, deed, function, duty, practice. A light Wiki and document header using the Karma role icon; project metaphor: ascending steps for approved implementation.](https://raw.githubusercontent.com/breierron/kriyastack/main/assets/headers/karma-wiki-light.svg)
+
+This optional mode does not change `python -m trivia` or use a local question
+bank. After the private service is deployed, follow Google's
+[Cloud Run proxy prerequisites](https://docs.cloud.google.com/run/docs/authenticating/developers).
+Use a supported Google Cloud CLI environment with the authorized owner account
+active and permitted to invoke the intended service. Run the CLI proxy and
+Python on the same host/network environment (for example, both inside WSL) so
+they share IPv4 loopback. In separate terminals, start the reviewed service
+proxy and then the GUI from the repository root:
+
+```shell
+gcloud run services proxy lab-and-logic --project lab-and-logic-dev --region us-central1 --port 8080
+python -m trivia --cloud-relay
+```
+
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000), not `localhost`. If needed,
+use `--port` for a different GUI port and open that exact address; the upstream
+remains `127.0.0.1:8080`. Do not start the GUI against an unknown process on
+that port. Do not pass a token to the launcher or put credentials into the GUI.
+The Cloud CLI supplies the active account's identity credential after the
+relay, not from the browser. Stop both processes with Ctrl+C when finished.
+Loopback limits network exposure; it does not authenticate other local
+processes. Use it on a trusted workstation.
+
+The relay forwards only the existing round methods and paths, checks the
+expected Host and any supplied Origin, and requires the same Origin for writes.
+Ordinary same-origin reads may omit Origin. The relay does not enable CORS,
+follow redirects, forward browser cookies or authorization, or pass upstream
+response headers to the GUI. It caps request bodies at 16 KiB and upstream
+responses at 1 MiB and sets a five-second upstream socket timeout.
+Python access logs are off. Do not enable request/response tracing or publish
+proxy diagnostics containing game data or credentials.
+
+The offline suite uses a stand-in and does not sign in or call Google. To play
+one round through both real loopback listeners with Chromium, install
+`requirements-test.txt`, `requirements-browser-test.txt` and Chromium as above,
+leave port 8080 free, and run the following with
+`TRIVIA_TEST_RELAY_BROWSER=1` set in the shell:
+
+```shell
+python -B -m unittest discover -s tests -p test_local_relay.py -k RelayBrowserTest -v
+```
+
+[#23](https://github.com/breierron/kriyastack-trivia/issues/23) owns live
+validation: verify the CLI is listening on IPv4 loopback, sign in as the owner
+and complete a round, verify non-owner invocation is denied, then start a new
+round after the installed CLI's token renewal cycle and check recovery if sign-in
+expires. Record only status and timing summaries, and check that logs do not
+contain round IDs, bodies, names, choices, or credentials. If the preferred
+proxy does not work in the supported environment, bring the evidence and
+options back to Mānava rather than adding authentication infrastructure.
+
+> **Revision (2026-12-17):** Karma — implementation; authenticated account
+> `@breierron`. [Approved #22](https://github.com/breierron/kriyastack-trivia/issues/22)
+> adds a separate launcher option while retaining the local-first default.
+> The same GUI uses the existing API contract; a fixed proxy and explicit
+> round routes make the forwarding boundary reviewable.
+> Sources: [Stage 2 design](docs/trivia-game-hltd.md#owner-access-and-deployment),
+> [reviewed proxy choice](https://github.com/breierron/kriyastack-trivia/issues/1#issuecomment-7759173073)
+> and [Google CLI reference](https://docs.cloud.google.com/sdk/gcloud/reference/run/services/proxy).
+> Status: local implementation guidance, validated with a stand-in; live cloud
+> behavior is unverified. Mānava retains approval, publication, and merge authority.
+
 ## Browser module validation
 
 The browser entry point is `browser/index.html`. Its `trivia-api-base` meta

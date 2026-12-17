@@ -26,6 +26,15 @@ input[type="text"], select {
   padding: .4rem;
 }
 
+#setup [aria-invalid="true"] {
+  margin-bottom: .25rem;
+}
+
+.setup-error {
+  margin: 0 0 1rem;
+  font-weight: 600;
+}
+
 fieldset {
   min-inline-size: 0;
   margin: 0 0 1rem;

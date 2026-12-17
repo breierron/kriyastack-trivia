@@ -34,24 +34,32 @@ def _error_response(failure: Failure) -> JSONResponse:
     return JSONResponse({"code": failure.name, "message": message}, status_code=status)
 
 
+class _InvalidRoundJSON(HTTPException):
+    """A decoder failure, distinct from other HTTP errors in the route."""
+
+
+class _RoundRequest(Request):
+    async def json(self):
+        # Read outside the decoder guard; transport errors are not malformed JSON.
+        await self.body()
+        try:
+            return await super().json()
+        except (ValueError, RecursionError):
+            # FastAPI preserves HTTPException during body parsing.
+            raise _InvalidRoundJSON(status_code=422) from None
+
+
 class _RoundRoute(APIRoute):
     def get_route_handler(self):
         handler = super().get_route_handler()
 
         async def route(request: Request):
             try:
-                response = await handler(request)
+                response = await handler(_RoundRequest(request.scope, request.receive))
             except RoundError as error:
                 response = _error_response(error.failure)
-            except RequestValidationError:
+            except (_InvalidRoundJSON, RequestValidationError):
                 # FastAPI's default response can include the player's input.
-                response = _error_response(Failure.INVALID_INPUT)
-            except HTTPException as error:
-                # FastAPI wraps other JSON decoder failures in a body-parsing 400.
-                if error.status_code != 400 or not isinstance(
-                    error.__cause__, (UnicodeDecodeError, RecursionError)
-                ):
-                    raise
                 response = _error_response(Failure.INVALID_INPUT)
             response.headers["Cache-Control"] = "no-store"
             return response

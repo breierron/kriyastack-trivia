@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import unittest
 from pathlib import Path
@@ -8,7 +9,7 @@ from unittest.mock import patch
 
 import httpx
 import pyarrow.parquet as pq
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 
 from test_question_bank import fixture_rows, fixture_table
 from trivia.question_bank import DiskQuestionBankProvider, validate_question_bank
@@ -311,6 +312,45 @@ class RoundAPITests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.payload(await self.current(headers), 200)["questionNumber"], 1)
         self.assertNotIn("Cache-Control", (await self.client.get("/sibling")).headers)
         self.assertIn("detail", (await self.client.get("/sibling")).json())
+
+    async def test_decoder_value_error_is_safe_and_does_not_change_round_state(self):
+        @self.app.post("/sibling")
+        def sibling(payload: dict):
+            return payload
+
+        with patch("starlette.requests.json", wraps=json) as decoder:
+            decoder.loads.side_effect = ValueError("Synthetic decoder detail")
+            response = await self.client.post(PREFIX, json=SETUP)
+            self.error(response, 422, "INVALID_INPUT")
+            self.assertNotIn("Synthetic decoder detail", response.text)
+            self.assertNotIn(SETUP["displayName"].strip(), response.text)
+            sibling_response = await self.client.post("/sibling", json=SETUP)
+            self.assertEqual(sibling_response.status_code, 400)
+            self.assertNotIn("Cache-Control", sibling_response.headers)
+        self.assertEqual(self.provider.loads, 0)
+        self.assertEqual(self.draws, [])
+
+        headers = await self.start()
+        before = self.payload(await self.current(headers), 200)
+        with patch("starlette.requests.json", wraps=json) as decoder:
+            decoder.loads.side_effect = ValueError("Synthetic decoder detail")
+            response = await self.answer(headers, before["questionId"], "b")
+            self.error(response, 422, "INVALID_INPUT")
+            self.assertNotIn("Synthetic decoder detail", response.text)
+        self.assertEqual(self.payload(await self.current(headers), 200), before)
+        await self.complete(headers, ("a",) * 5)
+        self.assertEqual(self.payload(await self.result(headers), 200)["correctCount"], 0)
+
+    async def test_unrelated_http_error_with_value_error_cause_is_unchanged(self):
+        headers = await self.start()
+
+        def unrelated_failure(*args):
+            raise HTTPException(status_code=400, detail="Unrelated error") from ValueError()
+
+        with patch.object(RoundEngine, "current", unrelated_failure):
+            response = await self.current(headers)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), {"detail": "Unrelated error"})
 
     async def test_disk_unavailable_is_safe_and_retry_can_load_synthetic_file(self):
         with TemporaryDirectory() as directory:

@@ -88,8 +88,8 @@ class LocalBrowserTests(unittest.TestCase):
         cls.addClassCleanup(cls.browser.close)
 
     @contextmanager
-    def isolated_page(self):
-        context = self.browser.new_context(accept_downloads=False)
+    def isolated_page(self, **options):
+        context = self.browser.new_context(accept_downloads=False, **options)
         try:
             page = context.new_page()
             page.set_default_timeout(8_000)
@@ -173,6 +173,7 @@ class LocalBrowserTests(unittest.TestCase):
                     page.keyboard.press("Enter")
 
                     expect(name).to_be_focused()
+                    self.assert_focus_ring(name)
                     expect(status).to_be_empty()
                     expect(name_error).to_be_in_viewport()
                     expect(difficulty_error).to_be_in_viewport()
@@ -213,6 +214,102 @@ class LocalBrowserTests(unittest.TestCase):
                     page.keyboard.press("Enter")
                     self.question(page, 1)
 
+    def assert_focus_ring(self, locator):
+        expect(locator).to_have_css("outline-style", "solid")
+        expect(locator).to_have_css("outline-width", "3px")
+        expect(locator).to_have_css("outline-offset", "3px")
+
+    def assert_notebook_layout(self, page, *, narrow, targets):
+        self.assertTrue(page.evaluate(
+            "document.documentElement.scrollWidth === window.innerWidth"
+        ), "Notebook caused horizontal overflow")
+        panel = page.locator(".play-panel").bounding_box()
+        plate = page.locator(".plate").bounding_box()
+        self.assertTrue(page.locator(".plate-art").is_visible())
+        if narrow:
+            self.assertAlmostEqual(plate["x"], panel["x"], delta=1)
+            self.assertAlmostEqual(plate["y"], panel["y"] + panel["height"], delta=1)
+            self.assertLessEqual(plate["height"], 96)
+        else:
+            self.assertAlmostEqual(plate["y"], panel["y"], delta=1)
+            self.assertAlmostEqual(plate["x"], panel["x"] + panel["width"], delta=1)
+        for target in targets:
+            box = target.bounding_box()
+            self.assertGreaterEqual(min(box["width"], box["height"]), 48)
+
+    def test_field_notebook_keyboard_round_and_replay_at_narrow_and_desktop_widths(self):
+        with serve_override() as url:
+            for width in (320, 1200):
+                with self.subTest(width=width), self.isolated_page(
+                    viewport={"width": width, "height": 768},
+                ) as page:
+                    page.goto(url)
+                    name = page.locator("#display-name")
+                    difficulty = page.locator("#difficulty")
+                    start = page.locator("#start")
+                    submit = page.locator("#submit-answer")
+                    replay = page.locator("#replay")
+                    narrow = width == 320
+                    self.assert_notebook_layout(page, narrow=narrow, targets=(name, difficulty, start))
+                    page.keyboard.press("Tab")
+                    for player in ("Sample Player", "W" * 40):
+                        expect(name).to_be_focused()
+                        page.keyboard.type(player)
+                        page.keyboard.press("Tab")
+                        expect(difficulty).to_be_focused()
+                        page.keyboard.press("ArrowDown")
+                        page.keyboard.press("Tab")
+                        expect(start).to_be_focused()
+                        page.keyboard.press("Enter")
+                        for number in range(1, 6):
+                            self.question(page, number)
+                            heading = page.locator("#progress")
+                            expect(heading).to_be_focused()
+                            self.assert_focus_ring(heading)
+                            expect(page.locator("#progress-segments .reached")).to_have_count(number)
+                            radios = page.get_by_role("radio")
+                            rows = page.locator("#choices label")
+                            self.assert_notebook_layout(page, narrow=narrow, targets=(*rows.all(), submit))
+                            expect(submit).to_be_disabled()
+                            page.keyboard.press("Tab")
+                            expect(radios.first).to_be_focused()
+                            page.keyboard.press("ArrowRight")
+                            expect(radios.nth(1)).to_be_focused()
+                            expect(radios.nth(1)).to_be_checked()
+                            self.assert_focus_ring(rows.nth(1))
+                            page.keyboard.press("Tab")
+                            expect(submit).to_be_focused()
+                            page.keyboard.press("Enter")
+                        score = page.get_by_role("heading", name="Round complete")
+                        expect(score).to_be_focused()
+                        expect(score).to_have_accessible_description(re.compile(
+                            r"^[0-5] out of 5 questions correct\.$"
+                        ))
+                        self.assert_notebook_layout(page, narrow=narrow, targets=(replay,))
+                        page.keyboard.press("Tab")
+                        expect(replay).to_be_focused()
+                        self.assert_focus_ring(replay)
+                        page.keyboard.press("Enter")
+                        expect(name).to_be_focused()
+                        expect(name).to_have_value("")
+                        expect(difficulty).to_have_value("")
+
+    def test_field_notebook_phone_answer_label_is_a_touch_target(self):
+        with serve_override() as url, self.isolated_page(
+            viewport={"width": 390, "height": 780}, is_mobile=True, has_touch=True,
+        ) as page:
+            page.goto(url)
+            page.locator("#display-name").fill("Sample Player")
+            page.locator("#difficulty").select_option("easy")
+            page.locator("#start").tap()
+            self.question(page, 1)
+            row = page.locator("#choices label").first
+            width = row.bounding_box()["width"]
+            row.tap(position={"x": width - 10, "y": 24})  # Away from the native radio.
+            expect(page.get_by_role("radio").first).to_be_checked()
+            page.locator("#submit-answer").tap()
+            self.question(page, 2)
+
     def test_default_play_and_replay_at_each_difficulty(self):
         with serve() as url:
             for difficulty in ("easy", "medium", "hard"):
@@ -226,7 +323,9 @@ class LocalBrowserTests(unittest.TestCase):
                             self.question(page, number)
                             self.assert_no_storage(page)
                             self.answer(page)
-                        page.get_by_role("heading", name=re.compile(r", you scored [0-5] out of 5\.$")).wait_for()
+                        expect(page.get_by_role("heading", name="Round complete")).to_have_accessible_description(
+                            re.compile(r"^[0-5] out of 5 questions correct\.$")
+                        )
                         self.assert_no_storage(page)
                         page.locator("#replay").click()
                         self.assert_no_storage(page)

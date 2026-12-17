@@ -138,3 +138,50 @@ seconds, and an offset draw called with the exclusive limit `25`.
 > **Status and limits:** Implementation handoff; no HLTD decision changed.
 > Real-bank and browser-through-launcher checks are outside #10.
 > **Authority:** Mānava retains approval, publication, and merge decisions.
+
+## Pinned cloud question bank
+
+![KARMA कर्म — Karma, lemma karman. Dictionary gloss: action, work, deed, function, duty, practice. A light Wiki and document header using the Karma role icon; project metaphor: ascending steps for approved implementation.](https://raw.githubusercontent.com/breierron/kriyastack/main/assets/headers/karma-wiki-light.svg)
+
+Stage 2 uses the API-only ASGI factory `trivia.cloud:create_app`. Configure
+all three values in the revision; missing or invalid settings prevent startup:
+
+| Environment variable | Value |
+| --- | --- |
+| `TRIVIA_BANK_BUCKET` | Private bucket name, without `gs://` |
+| `TRIVIA_BANK_OBJECT` | Exact object name, including any prefix |
+| `TRIVIA_BANK_GENERATION` | Exact positive decimal object generation, not `latest` |
+
+The factory is separate from `python -m trivia`, which still starts the local
+GUI and uses its local Parquet path. The cloud factory serves no GUI or bank
+files. Its serving command uses the revision's `PORT` (POSIX shell example):
+
+```sh
+python -m uvicorn trivia.cloud:create_app --factory --host 0.0.0.0 --port "$PORT" --workers 1 --no-access-log
+```
+
+For the authorized Cloud Run deployment, use ADC from the attached runtime
+service account with read-only access scoped to the private bank. Do not set
+credential-file overrides or grant the browser bucket access. The client is
+created on first valid round start, not at server startup. It requests only
+the selected generation with a matching generation precondition and reuses
+the Stage 1 Parquet validation. Concurrent first-use requests share one load
+per pin per process; a validated bank is reused without further reads.
+
+Missing, unreadable or malformed data returns `503 BANK_UNAVAILABLE`.
+Failures do not cache a bank or fall back to disk, `latest`, or another pin.
+Each attempt makes one SDK download call with SDK storage retries disabled
+and a 10-second transport timeout (not an end-to-end deadline). Subsequent
+round starts retry only after 1, 2, 4, then at most 8 seconds between failed
+attempts; there is no background retry. Application logs contain only failure
+categories. Keep SDK/HTTP diagnostic logging off; SDK debug or info messages
+can include request URLs. Replace or roll back a bank by starting a revision
+with its reviewed pin, not by refreshing the cache in place.
+
+> **Revision (2026-12-17):** Karma — implementation; authenticated account
+> `@breierron`. [#19](https://github.com/breierron/kriyastack-trivia/issues/19)
+> implements the [Stage 2 bank lifecycle](docs/trivia-game-hltd.md#bank-lifecycle-and-rollback).
+> The Python suite above uses a fake SDK client and synthetic Parquet.
+> Independent integrity evidence, real grants, generation retention, and
+> live rollout/rollback checks were not established here. Mānava retains
+> approval, publication, and merge authority.

@@ -135,9 +135,17 @@ def validate_question_bank(table: pa.Table) -> QuestionBank:
     if table.num_rows != len(DIFFICULTIES) * QUESTIONS_PER_DIFFICULTY:
         raise BankValidationError("Unexpected question count.")
 
+    try:
+        rows = table.to_pylist()
+    except UnicodeDecodeError:
+        rows = None
+    if rows is None:
+        # Don't retain the decoder exception, which holds the input bytes.
+        raise BankValidationError("Question bank contains invalid UTF-8.")
+
     by_position: dict[str, dict[int, Question]] = {name: {} for name in DIFFICULTIES}
     question_ids = set()
-    for row in table.to_pylist():
+    for row in rows:
         question = _validate_question(row)
         if question.question_id in question_ids:
             raise BankValidationError("Duplicate question ID.")

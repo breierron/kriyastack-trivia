@@ -53,6 +53,22 @@ def fixture_table(rows=None, schema=FIXTURE_SCHEMA):
 
 
 class ValidationTests(unittest.TestCase):
+    def test_malformed_utf8_is_rejected_without_exposing_input(self):
+        table = fixture_table()
+        prompt_index = FIXTURE_SCHEMA.get_field_index("prompt")
+        # Reinterpret the binary data as Arrow strings without decoding it.
+        prompts = pa.array(
+            [b"private prompt \xff"] + [b"Synthetic question?"] * (table.num_rows - 1),
+            type=pa.binary(),
+        ).view(pa.string())
+        table = table.set_column(prompt_index, FIXTURE_SCHEMA.field(prompt_index), prompts)
+
+        with self.assertRaises(bank.BankValidationError) as raised:
+            bank.validate_question_bank(table)
+        self.assertEqual(str(raised.exception), "Question bank contains invalid UTF-8.")
+        self.assertIsNone(raised.exception.__cause__)
+        self.assertIsNone(raised.exception.__context__)
+
     def test_bad_schema(self):
         types = {
             "question_id": pa.large_string(),

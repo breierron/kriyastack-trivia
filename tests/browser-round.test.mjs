@@ -29,12 +29,15 @@ class Element {
     this.hidden = hidden;
     this.children = [];
     this.events = new Map();
+    this.attributes = new Map();
   }
   addEventListener(type, callback) { this.events.set(type, callback); }
   fire(type) { return this.events.get(type)({ preventDefault() {} }); }
   append(...children) { this.children.push(...children); }
   replaceChildren(...children) { this.children = children; }
   querySelector() { return this.children.map((label) => label.children[0]).find((radio) => radio.checked); }
+  setAttribute(name, value) { this.attributes.set(name, value); }
+  removeAttribute(name) { this.attributes.delete(name); }
   focus() {}
   set innerHTML(_) { throw new Error("Render player content as text, not markup"); }
 }
@@ -45,6 +48,8 @@ function harness(t, base = "") {
   const queue = [];
   const unexpected = [];
   const calls = [];
+  let focused;
+  for (const [id, node] of Object.entries(nodes)) node.focus = () => { focused = id; };
   nodes.setup.reset = () => { nodes["display-name"].value = nodes.difficulty.value = ""; };
   const forbidden = () => { throw new Error("Round state must not access persistent storage"); };
   const context = {
@@ -93,7 +98,7 @@ function harness(t, base = "") {
     return nodes.question.fire("submit");
   }
   return {
-    nodes, calls, reply, start, answer,
+    nodes, calls, reply, start, answer, focused: () => focused,
     error: (code, status) => reply({ code, message: "<strong>Do not render</strong>" }, status),
     drop: () => reply(new TypeError("fetch interrupted")),
     retry: () => nodes.retry.fire("click"),
@@ -105,14 +110,64 @@ function harness(t, base = "") {
   };
 }
 
-test("validates setup, plays five questions with one PUT and read per answer, and replays fresh", async (t) => {
+function assertSetupError(nodes, id, message = "") {
+  const errorId = `${id}-error`;
+  assert.equal(nodes[errorId].hidden, !message);
+  assert.equal(nodes[errorId].textContent, message);
+  assert.deepEqual([...nodes[id].attributes], message ? [
+    ["aria-invalid", "true"], ["aria-describedby", errorId],
+  ] : []);
+}
+
+test("identifies missing and invalid setup fields and focuses the first error without a POST", async (t) => {
   const game = harness(t);
   const { calls, nodes } = game;
-  for (const [name, difficulty] of [["  ", "easy"], ["x".repeat(41), "hard"], ["Name", "other"]]) {
+  const nameRequired = "Enter a display name.";
+  const difficultyRequired = "Choose a difficulty.";
+  for (const [name, difficulty, nameMessage, difficultyMessage] of [
+    ["", "", nameRequired, difficultyRequired],
+    ["  ", "easy", nameRequired, ""],
+    ["x".repeat(41), "hard", "Use 40 characters or fewer for your display name.", ""],
+    ["Name", "", "", difficultyRequired],
+    ["Name", "other", "", difficultyRequired],
+  ]) {
     await game.start(name, difficulty);
-    assert.match(nodes.status.textContent, /display name.*difficulty/);
+    assertSetupError(nodes, "display-name", nameMessage);
+    assertSetupError(nodes, "difficulty", difficultyMessage);
+    assert.equal(game.focused(), nameMessage ? "display-name" : "difficulty");
   }
   assert.equal(calls.length, 0);
+});
+
+test("correcting either setup field leaves the other error until it is corrected", async (t) => {
+  const game = harness(t);
+  const { calls, nodes } = game;
+  const fields = [
+    ["display-name", "input", "😀".repeat(40), "Enter a display name."],
+    ["difficulty", "change", "easy", "Choose a difficulty."],
+  ];
+  function correct([id, event, value]) {
+    nodes[id].value = value;
+    nodes[id].fire(event);
+    assertSetupError(nodes, id);
+  }
+  for (const [first, second] of [fields, [...fields].reverse()]) {
+    await game.start("", "");
+    correct(first);
+    assertSetupError(nodes, second[0], second[3]);
+    correct(second);
+  }
+  assert.equal(calls.length, 0);
+  game.reply(startReply, 201);
+  game.reply(question(1));
+  await nodes.setup.fire("submit");
+  assert.equal(calls[0].data.displayName, fields[0][2]);
+  assert.equal(nodes.question.hidden, false);
+});
+
+test("plays five questions with one PUT and read per answer and replays fresh", async (t) => {
+  const game = harness(t);
+  const { calls, nodes } = game;
   game.reply(startReply, 201);
   game.reply(question(1));
   await game.start(`  ${player}  `, "hard");

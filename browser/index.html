@@ -15,6 +15,7 @@
       <h2>Start a round</h2>
       <label for="display-name">Display name (1–40 characters)</label>
       <input id="display-name" type="text" autocomplete="off" required>
+      <p id="display-name-error" class="setup-error" hidden></p>
       <label for="difficulty">Difficulty</label>
       <select id="difficulty" autocomplete="off" required>
         <option value="">Choose a difficulty</option>
@@ -22,6 +23,7 @@
         <option value="medium">Medium</option>
         <option value="hard">Hard</option>
       </select>
+      <p id="difficulty-error" class="setup-error" hidden></p>
       <button id="start" type="submit">Start round</button>
     </form>
 

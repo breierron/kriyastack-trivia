@@ -1,6 +1,7 @@
 const byId = (id) => document.getElementById(id);
 const ui = Object.fromEntries([
-  "setup", "display-name", "difficulty", "start", "question", "progress", "prompt",
+  "setup", "display-name", "display-name-error", "difficulty", "difficulty-error",
+  "start", "question", "progress", "prompt",
   "choices", "answer-fields", "submit-answer", "result", "score", "replay",
   "status", "recovery", "retry", "restart",
 ].map((id) => [id, byId(id)]));
@@ -80,9 +81,43 @@ function recover(message, action, label) {
   ui.retry.textContent = label;
 }
 
+function nameError(name) {
+  if (!name) return "Enter a display name.";
+  return [...name].length > 40 ? "Use 40 characters or fewer for your display name." : "";
+}
+
+function difficultyError(difficulty) {
+  return difficulties.has(difficulty) ? "" : "Choose a difficulty.";
+}
+
+function setSetupError(fieldId, message) {
+  const field = ui[fieldId];
+  const errorId = `${fieldId}-error`;
+  const error = ui[errorId];
+  error.textContent = message;
+  error.hidden = !message;
+  if (message) {
+    field.setAttribute("aria-invalid", "true");
+    field.setAttribute("aria-describedby", errorId);
+  } else {
+    field.removeAttribute("aria-invalid");
+    field.removeAttribute("aria-describedby");
+  }
+}
+
+function recheckSetupError(fieldId, message) {
+  const error = ui[`${fieldId}-error`];
+  if (!error.hidden && error.textContent !== message) {
+    setSetupError(fieldId, message);
+    ui.status.textContent = "";
+  }
+}
+
 function reset() {
   roundId = displayName = questionId = pendingAnswer = undefined;
   ui.setup.reset();
+  setSetupError("display-name", "");
+  setSetupError("difficulty", "");
   ui.start.textContent = "Start round";
   ui.choices.replaceChildren();
   ui.prompt.textContent = ui.progress.textContent = ui.score.textContent = "";
@@ -227,13 +262,30 @@ ui.setup.addEventListener("submit", (event) => {
   if (busy || ui.start.disabled || ui.setup.hidden) return;
   const name = ui["display-name"].value.trim();
   const difficulty = ui.difficulty.value;
-  const nameLength = [...name].length;
-  if (nameLength < 1 || nameLength > 40 || !difficulties.has(difficulty)) {
-    ui.status.textContent = "Enter a display name of 1–40 characters and choose a difficulty.";
-    (nameLength >= 1 && nameLength <= 40 ? ui.difficulty : ui["display-name"]).focus();
+  const nameMessage = nameError(name);
+  const difficultyMessage = difficultyError(difficulty);
+  setSetupError("display-name", nameMessage);
+  setSetupError("difficulty", difficultyMessage);
+  if (nameMessage || difficultyMessage) {
+    const firstInvalid = nameMessage ? ui["display-name"] : ui.difficulty;
+    if (document.activeElement === firstInvalid) {
+      // A description change on an already-focused control may go unannounced.
+      ui.status.textContent = [nameMessage, difficultyMessage].filter(Boolean).join(" ");
+    } else {
+      ui.status.textContent = "";
+      firstInvalid.focus();
+    }
     return;
   }
   return run(() => start(name, difficulty));
+});
+
+// Before the first invalid submit, let players fill in the form without errors.
+ui["display-name"].addEventListener("input", () => {
+  recheckSetupError("display-name", nameError(ui["display-name"].value.trim()));
+});
+ui.difficulty.addEventListener("change", () => {
+  recheckSetupError("difficulty", difficultyError(ui.difficulty.value));
 });
 
 ui.choices.addEventListener("change", controls);

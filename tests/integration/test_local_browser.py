@@ -14,7 +14,7 @@ import unittest
 from contextlib import contextmanager
 from unittest.mock import Mock
 
-from playwright.sync_api import Error as BrowserError, sync_playwright
+from playwright.sync_api import Error as BrowserError, expect, sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -151,6 +151,67 @@ class LocalBrowserTests(unittest.TestCase):
             else:
                 self.fail("Unexpected round API response")
         self.assertEqual(len(round_ids), 2)
+
+    def test_setup_errors_are_discoverable_and_clear_independently_with_keyboard(self):
+        with serve_override() as url:
+            for width in (1280, 320):
+                with self.subTest(width=width), self.isolated_page() as page:
+                    page.set_viewport_size({"width": width, "height": 720})
+                    page.goto(url)
+                    name = page.get_by_role("textbox", name=re.compile("^Display name"))
+                    difficulty = page.get_by_role("combobox", name="Difficulty")
+                    start = page.get_by_role("button", name="Start round")
+                    name_error = page.locator("#display-name-error")
+                    difficulty_error = page.locator("#difficulty-error")
+                    status = page.get_by_role("status")
+
+                    expect(name_error).to_be_hidden()
+                    expect(difficulty_error).to_be_hidden()
+                    for field in (name, difficulty, start):
+                        page.keyboard.press("Tab")
+                        expect(field).to_be_focused()
+                    page.keyboard.press("Enter")
+
+                    expect(name).to_be_focused()
+                    expect(status).to_be_empty()
+                    expect(name_error).to_be_in_viewport()
+                    expect(difficulty_error).to_be_in_viewport()
+                    expect(name).to_have_accessible_description("Enter a display name.")
+                    expect(difficulty).to_have_accessible_description("Choose a difficulty.")
+                    expect(name).to_have_attribute("aria-invalid", "true")
+                    expect(difficulty).to_have_attribute("aria-invalid", "true")
+                    self.assertTrue(page.evaluate(
+                        "document.documentElement.scrollWidth === window.innerWidth"
+                    ), "Setup errors caused horizontal overflow")
+
+                    # Reload so Enter from the blank name is the first submit.
+                    page.reload()
+                    page.keyboard.press("Tab")
+                    expect(name).to_be_focused()
+                    page.keyboard.press("Enter")
+                    expect(name).to_be_focused()
+                    expect(status).to_have_text("Enter a display name. Choose a difficulty.")
+                    expect(name).to_have_accessible_description("Enter a display name.")
+                    expect(difficulty).to_have_accessible_description("Choose a difficulty.")
+
+                    page.keyboard.type("Browser test")
+                    expect(name_error).to_be_hidden()
+                    expect(status).to_be_empty()
+                    self.assertIsNone(name.get_attribute("aria-describedby"))
+                    self.assertIsNone(name.get_attribute("aria-invalid"))
+                    expect(difficulty_error).to_be_visible()
+                    page.keyboard.press("Tab")
+                    expect(difficulty).to_be_focused()
+                    expect(difficulty).to_have_accessible_description("Choose a difficulty.")
+                    page.keyboard.press("ArrowDown")
+                    expect(difficulty).to_have_value("easy")
+                    expect(difficulty_error).to_be_hidden()
+                    self.assertIsNone(difficulty.get_attribute("aria-describedby"))
+                    self.assertIsNone(difficulty.get_attribute("aria-invalid"))
+                    page.keyboard.press("Tab")
+                    expect(start).to_be_focused()
+                    page.keyboard.press("Enter")
+                    self.question(page, 1)
 
     def test_default_play_and_replay_at_each_difficulty(self):
         with serve() as url:

@@ -1,0 +1,29 @@
+name: Manan reflection pilot
+
+on:
+  workflow_dispatch:
+    inputs:
+      evidence:
+        description: Public records or labeled synthetic pilot cases
+        type: choice
+        options:
+          - fixtures
+          - public
+        default: fixtures
+
+permissions:
+  contents: read
+
+jobs:
+  reflection:
+    if: github.repository == 'breierron/kriyastack-trivia' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Run Manan
+        env:
+          MANAN_EVIDENCE: ${{ inputs.evidence }}
+        run: python3 .github/manan/report.py

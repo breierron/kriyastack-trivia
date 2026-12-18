@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 144">
+  <title>Manan reflection and experiment scout</title>
+  <rect width="640" height="144" rx="18" fill="#eef7f5"/>
+  <g transform="translate(20 20)">
+    <circle cx="52" cy="52" r="48" fill="#182649" stroke="#407b71" stroke-width="2"/>
+    <path d="M28 36H43Q54 36 57 47L62 65Q64 72 75 72H80M28 52H45Q52 52 56 58M28 68H43Q51 68 55 64" fill="none" stroke="#f7c576" stroke-width="4" stroke-linecap="round"/>
+    <g fill="#9cdcd0"><circle cx="28" cy="36" r="5"/><circle cx="28" cy="52" r="5"/><circle cx="28" cy="68" r="5"/><circle cx="80" cy="72" r="6"/></g>
+  </g>
+  <text x="145" y="69" fill="#182649" font-family="system-ui,sans-serif" font-weight="700" font-size="39">MANAN</text>
+  <text x="146" y="105" fill="#2c655b" font-family="system-ui,sans-serif" font-size="20">Reflection and experiment scout</text>
+</svg>

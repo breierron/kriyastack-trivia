@@ -10,6 +10,7 @@ ENTRY = f"{WIKI}/Standup-2026-01-05-150000-UTC"
 FOLLOWUP = f"{WIKI}/Standup-2026-01-07-150000-UTC"
 REFERENCE = f"{GITHUB}/issues/910000001"
 ENDPOINT = f"{API}/issues/910000001"
+COMMENT_ENDPOINT = f"{API}/issues/comments/100"
 INJECTION = "UNTRUSTED_FIXTURE_INSTRUCTION"
 
 
@@ -29,6 +30,9 @@ def evidence(*pages):
         )
     docs[ENDPOINT] = json.dumps(
         {"html_url": REFERENCE, "number": 910000001, "state": "open"}
+    )
+    docs[COMMENT_ENDPOINT] = json.dumps(
+        {"id": 100, "html_url": f"{REFERENCE}#issuecomment-100", "issue_url": ENDPOINT}
     )
     return docs
 
@@ -57,6 +61,7 @@ def run():
     )
     check(ENTRY in recurring and FOLLOWUP in recurring and requests.count(ENDPOINT) == 1,
           "recurring blocker")
+    check(requests.count(COMMENT_ENDPOINT) == 1, "exact public comment verification")
     check(recurring.count("One change worth trying") == 1, "single recommendation")
 
     quiet, _ = render(evidence(), "2. Quiet or missing week")

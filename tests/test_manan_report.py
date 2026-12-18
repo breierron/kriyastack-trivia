@@ -43,6 +43,29 @@ class MananReportTest(unittest.TestCase):
         self.assertIn("public inputs could not be verified", result)
         self.assertNotIn(trial.REFERENCE, result)
 
+    def test_ambiguous_and_negated_claims_do_not_establish_blockers(self):
+        for detail in (
+            "Deployment is not blocked. (Source 1)",
+            "Deployment verified; no blockers. (Source 1)",
+            "Deployment is blocked. Another issue is active. (Source 1)",
+            "Waiting on review. (Sources 1, 2)",
+            "Waiting on review.",
+        ):
+            with self.subTest(detail=detail):
+                self.assertIsNone(report.blocker_source(
+                    f"Open work and blockers: {detail}", [], [[trial.REFERENCE]]
+                ))
+
+    def test_unverifiable_comment_is_not_counted(self):
+        blocker = "<li>Blocked: Waiting on deployment. (Source 1)</li>"
+        docs = trial.evidence((trial.ENTRY, blocker), (trial.FOLLOWUP, blocker))
+        docs[trial.COMMENT_ENDPOINT] = docs[trial.COMMENT_ENDPOINT].replace(
+            trial.ENDPOINT, f"{report.API}/issues/910000002"
+        )
+        result, _ = trial.render(docs)
+        self.assertIn("public inputs could not be verified", result)
+        self.assertNotIn("One change worth trying", result)
+
     def test_off_scope_urls_are_never_fetched(self):
         with patch.object(report, "build_opener") as opener:
             with self.assertRaises(report.EvidenceError):

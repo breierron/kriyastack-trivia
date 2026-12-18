@@ -5,14 +5,17 @@
       "asset": "assets/avatars/manan.png",
       "alt": "Manan: three dated observations joined into a single reflection.",
       "provenance": "Original geometric artwork drawn for trivia issue #39. Three source points converge on one suggestion. The PNG uses the icon from the two SVG headers.",
-      "headerTreatment": {
+      "headers": {
+        "sourceIcon": "assets/avatars/manan.png",
         "dark": {
           "asset": "assets/headers/manan-github-dark.svg",
-          "alt": "Manan: the dark reflection and experiment scout header."
+          "alt": "Manan: the dark reflection and experiment scout header.",
+          "surface": "GitHub/comment"
         },
         "light": {
           "asset": "assets/headers/manan-wiki-light.svg",
-          "alt": "Manan: the light header, showing three observations joined into one reflection."
+          "alt": "Manan: the light header, showing three observations joined into one reflection.",
+          "surface": "Wiki/document"
         }
       }
     }

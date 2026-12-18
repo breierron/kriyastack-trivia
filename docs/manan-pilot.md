@@ -16,10 +16,12 @@ label if GitHub does not render the image.
 The public run starts with the trivia Standups and Ceremonies indexes. It
 accepts dated pages directly linked there, with a dated `Snapshot:` list item,
 and verifies supported same-repository Issue and PR links using anonymous
-GETs. Redirects are rejected, not followed. The pilot looks for an open Issue
-cited in blocker sections on two distinct dates. It cannot determine root
-cause or infer a pattern from prose alone. Missing, unverifiable, or
-insufficient inputs produce an explicit insufficient-evidence result.
+GETs. Redirects are rejected, not followed. To count a blocker, the short
+blocker statement must cite exactly one Issue, either inline or via one
+numbered source; any cited Issue comment must also verify against its parent.
+The Issue must be open and cited on two distinct dates. Mixed statements are
+not counted. Manan cannot determine root cause or infer a pattern from prose
+alone. Insufficient public evidence is reported explicitly.
 
 The workflow requests `contents: read` only to check out `main`, without
 persisting the credential. The reporter uses no GitHub token and writes only

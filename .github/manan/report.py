@@ -26,9 +26,11 @@ PAGE = re.compile(
     + r"(\d{4}-\d{2}-\d{2})(?:-[A-Za-z0-9-]{1,72})?)"
 )
 WORK = re.compile(
-    re.escape(GITHUB) + r"/(issues|pull)/([1-9]\d{0,8})(?:#issuecomment-\d+)?"
+    re.escape(GITHUB) + r"/(issues|pull)/([1-9]\d{0,8})(?:#issuecomment-([1-9]\d{0,17}))?"
 )
-API_WORK = re.compile(re.escape(API) + r"/(issues|pulls)/[1-9]\d{0,8}")
+API_WORK = re.compile(
+    re.escape(API) + r"/(?:(?:issues|pulls)/[1-9]\d{0,8}|issues/comments/[1-9]\d{0,17})"
+)
 HEADER = "Manan: the light header, showing three observations joined into one reflection."
 BYTE_LIMIT = 4 * 1024 * 1024
 LINK_LIMIT = 48
@@ -131,6 +133,37 @@ def linked_work(links):
     return {match.groups() for url in links if (match := WORK.fullmatch(url))}
 
 
+def blocker_source(text, links, sources):
+    heading, _, detail = text.partition(":")
+    if heading not in {"Open work and blockers", "Blocked"}:
+        return None
+    detail = detail.strip()
+    source = re.search(r"\(Source ([1-9]\d{0,2})\)\s*$", detail, re.I)
+    if source:
+        position = int(source[1]) - 1
+        if position >= len(sources):
+            return None
+        links = [*links, *sources[position]]
+        detail = detail[:source.start()].strip()
+    if (
+        not re.match(
+            r"^(?:(?:[A-Za-z0-9 #'-]+\s)?(?:is blocked|stopped before)|"
+            r"blocked (?:by|on)|waiting (?:for|on))\b",
+            detail,
+            re.I,
+        )
+        or len(re.findall(r"[.!?](?:\s|$)|;", detail)) > (1 if detail.endswith(".") else 0)
+        or re.search(r"\b(?:not|no longer|unblocked|resolved|might|could|or)\b", detail, re.I)
+    ):
+        return None
+    matches = linked_work(links)
+    if len(matches) == 1:
+        record = next(iter(matches))
+        if record[0] == "issues":
+            return record
+    return None
+
+
 def collect(start, end, fetch=read_public):
     entries = {}
     for index in INDEXES:
@@ -160,29 +193,17 @@ def collect(start, end, fetch=read_public):
         work.update(linked_work(page.links))
         sources = [links for ordered, in_sources, _, links in page.items if ordered and in_sources]
         for ordered, _, text, links in page.items:
-            if ordered or not text.startswith(("Open work and blockers:", "Blocked:")):
-                continue
-            detail = text.split(":", 1)[1].strip()
-            if detail.lower().startswith(("none", "unknown", "no blocker")):
-                continue
-            if text.startswith("Open work") and not re.search(
-                r"\b(?:block(?:ed|er|ers)|waiting|stopped)\b", detail, re.I
-            ):
-                continue
-            for match in re.finditer(r"\((?:Source|Sources) ([\d, ]+)\)", detail, re.I):
-                for number in re.findall(r"\d{1,3}", match[1]):
-                    position = int(number) - 1
-                    if 0 <= position < len(sources):
-                        links = [*links, *sources[position]]
-            for kind, number in linked_work(links):
-                if kind == "issues":
-                    sightings[number].setdefault(day, url)
+            if not ordered and (source := blocker_source(text, links, sources)):
+                sightings[source].setdefault(day, url)
     if len(work) > LINK_LIMIT:
         raise EvidenceError("too many linked work items")
 
     verified = {}
-    for kind, number in sorted(work):
+    for kind, number, comment in sorted(work, key=lambda item: (*item[:2], item[2] or "")):
         endpoint = "issues" if kind == "issues" else "pulls"
+        key = kind, number
+        if key in verified:
+            continue
         record = json.loads(fetch(f"{API}/{endpoint}/{number}"))
         if (
             record.get("html_url") != f"{GITHUB}/{kind}/{number}"
@@ -191,8 +212,22 @@ def collect(start, end, fetch=read_public):
             or record.get("state") not in {"open", "closed"}
         ):
             raise EvidenceError("linked work could not be verified")
-        verified[kind, number] = record["state"]
-    return reviewed, sightings, verified
+        verified[key] = record["state"]
+
+    by_issue = defaultdict(dict)
+    for (kind, number, comment), days in sightings.items():
+        if comment:
+            record = json.loads(fetch(f"{API}/issues/comments/{comment}"))
+            parent = f"{GITHUB}/{kind}/{number}"
+            if (
+                record.get("id") != int(comment)
+                or record.get("html_url") != f"{parent}#issuecomment-{comment}"
+                or record.get("issue_url") != f"{API}/issues/{number}"
+            ):
+                raise EvidenceError("linked comment could not be verified")
+        for day, url in days.items():
+            by_issue[number].setdefault(day, url)
+    return reviewed, by_issue, verified
 
 
 def reflection(start, end, fetch=read_public, label=None):

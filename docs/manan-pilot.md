@@ -16,12 +16,16 @@ label if GitHub does not render the image.
 The public run starts with the trivia Standups and Ceremonies indexes. It
 accepts dated pages directly linked there, with a dated `Snapshot:` list item,
 and verifies supported same-repository Issue and PR links using anonymous
-GETs. Redirects are rejected, not followed. To count a blocker, the short
-blocker statement must cite exactly one Issue, either inline or via one
-numbered source; any cited Issue comment must also verify against its parent.
-The Issue must be open and cited on two distinct dates. Mixed statements are
-not counted. Manan cannot determine root cause or infer a pattern from prose
-alone. Insufficient public evidence is reported explicitly.
+GETs. Redirects are rejected, not followed. To record a blocker that Manan can
+count, use a standalone Markdown list item `- **Blocked:** (Source 1)` with
+the matching source number. That numbered item under `## Sources` must
+link to exactly one trivia Issue or Issue comment. A comment must also
+verify against its parent. The Issue must be open and marked on two
+distinct dates. The pilot does not infer blockers or root causes from
+free-form prose, including older standups without the marker. Insufficient
+public evidence is reported explicitly. For a new standup, you can ask for
+the marker alongside the usual prose when a public source verifies the
+blocker. Do not add it to old reports to make them count.
 
 The workflow requests `contents: read` only to check out `main`, without
 persisting the credential. The reporter uses no GitHub token and writes only

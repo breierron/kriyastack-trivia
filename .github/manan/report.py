@@ -134,33 +134,14 @@ def linked_work(links):
 
 
 def blocker_source(text, links, sources):
-    heading, _, detail = text.partition(":")
-    if heading not in {"Open work and blockers", "Blocked"}:
+    marker = re.fullmatch(r"Blocked:\s*\(Source ([1-9]\d{0,2})\)", text)
+    if marker is None or links:
         return None
-    detail = detail.strip()
-    source = re.search(r"\(Source ([1-9]\d{0,2})\)\s*$", detail, re.I)
-    if source:
-        position = int(source[1]) - 1
-        if position >= len(sources):
-            return None
-        links = [*links, *sources[position]]
-        detail = detail[:source.start()].strip()
-    if (
-        not re.match(
-            r"^(?:(?:[A-Za-z0-9 #'-]+\s)?(?:is blocked|stopped before)|"
-            r"blocked (?:by|on)|waiting (?:for|on))\b",
-            detail,
-            re.I,
-        )
-        or len(re.findall(r"[.!?](?:\s|$)|;", detail)) > (1 if detail.endswith(".") else 0)
-        or re.search(r"\b(?:not|no longer|unblocked|resolved|might|could|or)\b", detail, re.I)
-    ):
-        return None
-    matches = linked_work(links)
-    if len(matches) == 1:
-        record = next(iter(matches))
-        if record[0] == "issues":
-            return record
+    position = int(marker[1]) - 1
+    if position < len(sources) and len(sources[position]) == 1:
+        match = WORK.fullmatch(sources[position][0])
+        if match and match[1] == "issues":
+            return match.groups()
     return None
 
 

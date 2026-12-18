@@ -55,7 +55,7 @@ def check(condition, case):
 
 
 def run():
-    blocker = "<li>Open work and blockers: Stopped before test deployment. (Source 1)</li>"
+    blocker = "<li>Blocked: (Source 1)</li>"
     recurring, requests = render(
         evidence((ENTRY, blocker), (FOLLOWUP, blocker)), "1. Recurring blocker"
     )

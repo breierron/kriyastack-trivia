@@ -75,8 +75,11 @@ elsewhere. Recheck the outgoing text if it changes.
    default branch. Never force-push, change access, or retry an ambiguous
    push. On a confirmed failure, report `Not published` with the reason.
 5. Confirm the remote branch contains the intended commit. Fetch the exact
-   public entry and index signed out, checking that the entry renders and
-   the index links to it. Return the link as published only after those
+   public entry and index signed out. Compare the rendered entry's title,
+   summary text, timestamp, and link destinations with the vetted outgoing
+   entry, allowing only rendering differences such as whitespace. Check that
+   the index links to that entry. A page that renders but has changed text
+   or links does not pass. Return the link as published only after these
    checks pass. If the result is uncertain, say publication could not be
    verified; do not claim either success or that nothing was written.
 

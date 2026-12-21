@@ -13,14 +13,16 @@ backend check, not a deployment runbook or a full operational retest.
   contact Google and needs no Google credentials.
 - **Private cloud play:** The local GUI talks to a Python relay on loopback.
   The relay forwards game requests to the authenticated Google Cloud CLI
-  proxy on IPv4 loopback. The proxy uses the active CLI account; the browser
-  and relay do not need a Google token. Cloud Run checks invocation permission
+  proxy at `127.0.0.1:8080` (fixed for the GUI relay). The proxy uses the
+  active CLI account; the browser and relay do not need a Google token.
+  Cloud Run checks invocation permission
   before the API can handle the request. The API uses its own runtime identity
   (via Application Default Credentials) to read the exact configured
   generation of the private question bank, with no fallback to another
   generation or a local bank. The Cloud Run service does not host the GUI.
-- **This curl demo:** curl calls the same local proxy directly, without the
-  GUI or relay and without copying credentials. The anonymous check instead
+- **This curl demo:** curl calls the same kind of proxy directly, without the
+  GUI or relay and without copying credentials. It can use a separate free
+  loopback port, such as `18080`. The anonymous check instead
   calls the Cloud Run URL directly, so the proxy cannot authenticate it.
 
 ## 1. Confirm the target and open the proxy
@@ -29,19 +31,42 @@ Use a trusted workstation and the existing, authorized owner CLI session.
 Do not grant access or change configuration for this demo. You need a
 supported Google Cloud CLI with its Cloud Run proxy, Bash, curl, and Python 3.
 On Windows, use **Ubuntu under WSL** for the proxy and the Bash walkthrough.
-From PowerShell, enter it with `wsl.exe -d Ubuntu`. Use the Linux Cloud CLI
-installed in Ubuntu, not the Windows SDK on the WSL PATH. The read-only
-`gcloud ... describe` command below also works in PowerShell; the walkthrough
-uses Bash syntax and is not meant to be pasted into PowerShell (`curl` may
-also be a PowerShell alias). Keep the proxy and walkthrough in the same
-Ubuntu environment.
+From PowerShell, enter it with `wsl.exe -d Ubuntu`. Keep both terminals in
+the same Ubuntu environment. The walkthrough uses Bash syntax, not PowerShell
+syntax (`curl` may also be a PowerShell alias).
 
-In the first terminal, confirm locally that the active account is the owner
-and check the live target:
+In the first Ubuntu terminal, run `command -v gcloud`. Use a native Linux CLI,
+not the Windows SDK found via the WSL `PATH`. If the result is missing or
+points to the Windows SDK, use the absolute path to an approved native CLI.
+If you don't have one, use Google's
+[versioned Linux archive instructions](https://docs.cloud.google.com/sdk/docs/downloads-versioned-archives#installation_instructions)
+to choose the archive for your architecture and extract it under a user-owned
+Linux directory. You can run `google-cloud-sdk/bin/gcloud` directly without
+`sudo`, a system install, or changing your `PATH` or shell profile.
+
+If the native CLI isn't on your Linux `PATH`, set `gcloud_bin` to its absolute
+path first, for example `gcloud_bin="$HOME/tools/google-cloud-sdk/bin/gcloud"`.
+Verify the CLI version and look for `cloud-run-proxy`
+marked installed in the
+[local component list](https://docs.cloud.google.com/sdk/gcloud/reference/components/list#--only-local-state).
+If missing in an approved user-owned archive install, run
+`"$gcloud_bin" components install cloud-run-proxy` using Google's
+[component install instructions](https://docs.cloud.google.com/sdk/gcloud/reference/components/install)
+and verify again. If the component manager is unavailable (for example with
+an APT-managed install), use an approved archive install instead; don't change
+system packages for this demo.
+
+Confirm locally that this CLI's active account is already authorized as the
+owner, then check the live target. If the intended account isn't active,
+stop and follow the owner's existing sign-in procedure; don't copy tokens
+or grant access.
 
 ```bash
-gcloud auth list --filter=status:ACTIVE --format='value(account)'
-gcloud run services describe lab-and-logic --project lab-and-logic-dev --region us-central1 --format='yaml(status.url,status.traffic)'
+gcloud_bin=${gcloud_bin:-$(command -v gcloud)}
+"$gcloud_bin" version
+"$gcloud_bin" components list --only-local-state --filter='id:cloud-run-proxy'
+"$gcloud_bin" auth list --filter=status:ACTIVE --format='value(account)'
+"$gcloud_bin" run services describe lab-and-logic --project lab-and-logic-dev --region us-central1 --format='yaml(status.url,status.traffic)'
 ```
 
 In [#45's verified backend record](https://github.com/breierron/kriyastack-trivia/issues/45#issuecomment-7900213703),
@@ -52,18 +77,36 @@ owner's handoff and that the verified revision serves 100% of normal traffic.
 If the target, active identity, or traffic differs, stop and confirm the new
 baseline with the owner. Don't reroute traffic.
 
-On Ubuntu, `ss -ltn 'sport = :8080'` should show no listener before starting
-the proxy. Don't use an unknown listener or stop someone else's process.
-Start the proxy and leave the terminal open:
+Choose a free port from `1024` to `65535`, other than the GUI relay's fixed
+upstream port `8080`. Leave existing listeners running, including any
+proxy on `8080`. Start a new curl-only proxy with
+[`gcloud run services proxy --port`](https://docs.cloud.google.com/sdk/gcloud/reference/run/services/proxy#--port)
+and leave the first terminal open:
 
 ```bash
-gcloud run services proxy lab-and-logic --project lab-and-logic-dev --region us-central1 --port 8080
+demo_port=18080
+if [[ $demo_port =~ ^[1-9][0-9]{3,4}$ ]] &&
+   (( demo_port >= 1024 && demo_port <= 65535 && demo_port != 8080 )) &&
+   listeners=$(ss -Hltn "sport = :$demo_port") && [[ -z $listeners ]]; then
+  "$gcloud_bin" run services proxy lab-and-logic --project lab-and-logic-dev --region us-central1 --port "$demo_port"
+else
+  printf 'Cannot confirm a free demo port; choose another port or check ss.\n' >&2
+fi
 ```
 
-In a second terminal, repeat `ss -ltn 'sport = :8080'`: the listener should
-be on `127.0.0.1:8080`, not a wildcard address. Check the proxy reported the
-expected service URL. Loopback is not authentication against other local
-processes. Stop your proxy with Ctrl+C when finished.
+In the second Ubuntu terminal, set the same port and check the listener:
+
+```bash
+demo_port=18080
+ss -ltn "sport = :$demo_port"
+```
+
+Proceed only if the proxy you just started reports the expected Cloud Run
+URL and the listener is at `127.0.0.1` on your chosen port, not a wildcard
+address. If the proxy exits or the port is taken, choose another free port
+in both terminals. Don't send requests to an unknown listener. Loopback
+doesn't authenticate other local processes. Stop only the proxy you started,
+with Ctrl+C in its terminal.
 
 ## 2. Play one round, then check denial
 
@@ -79,12 +122,15 @@ tracing; don't add curl verbosity or record the terminal.
 (
   set +x
   set -eE
-  step='Cloud Run URL'
+  step='Demo proxy port'
   trap 'printf "FAIL: %s\n" "$step" >&2' ERR
+  [[ ${demo_port:-} =~ ^[1-9][0-9]{3,4}$ ]]
+  (( demo_port >= 1024 && demo_port <= 65535 && demo_port != 8080 ))
+  step='Cloud Run URL'
   read -r -p 'Verified Cloud Run service URL: ' cloud_url
   [[ $cloud_url =~ ^https://[a-z0-9-]+\.a\.run\.app/?$ ]]
   rounds='/api/v1/rounds'
-  base="http://127.0.0.1:8080$rounds"
+  base="http://127.0.0.1:$demo_port$rounds"
   start='{"displayName":"Demo Player","difficulty":"easy"}'
   json='Content-Type: application/json'
 
@@ -187,11 +233,13 @@ summary; don't commit a filled-in record.
 - Date (with time zone):
 - Observed serving revision:
 - Shell and CLI version:
+- Demo port:
 - Sanitized observations:
 
 | Check | Expected | Result |
 | --- | --- | --- |
-| Owner preflight | Authorized account, verified revision at 100%, expected loopback proxy | Not run |
+| Owner preflight | Authorized account and verified revision at 100% | Not run |
+| Fresh proxy startup | Native Linux CLI starts the proxy on the chosen free IPv4 loopback port and reports the expected service | Not run |
 | Start | `201`, new round ID and five questions | Not run |
 | Early result | `409 ROUND_IN_PROGRESS` | Not run |
 | Fetch and submit 1–5 | Each fetch and receipt `200`; progress 1–5; fifth receipt `complete` | Not run |
@@ -223,6 +271,6 @@ does not validate the hosted frontend or repeat a full IAM audit.
 - **Public rationale:** [Approved #44](https://github.com/breierron/kriyastack-trivia/issues/44#issuecomment-7928442086) calls for a repeatable demonstration without deployment steps.
 - **Craft and learning note:** Separate the authenticated and anonymous paths, and carry IDs forward without displaying them in the demo transcript.
 - **Sources:** [#45 deployment verification](https://github.com/breierron/kriyastack-trivia/issues/45#issuecomment-7900213703), [#23 restore evidence](https://github.com/breierron/kriyastack-trivia/issues/23#issuecomment-7900419134) and [owner verification](https://github.com/breierron/kriyastack-trivia/issues/23#issuecomment-7927873712), and the [round API](../trivia/round_api.py).
-- **Status:** Author check passed on `lab-and-logic-issue45-direct` using the existing authenticated Ubuntu/WSL proxy: one complete round, both game errors, and direct anonymous denial. Independent live walkthrough pending.
-- **Uncertainty and limits:** The author did not validate starting a fresh proxy from a native Ubuntu Cloud CLI install. This point-in-time check is not proof of all access or operational controls.
+- **Status:** The author and [independent reviewer](https://github.com/breierron/kriyastack-trivia/pull/46#issuecomment-7928708182) passed the original live API flow on `lab-and-logic-issue45-direct` using the existing authenticated Ubuntu/WSL proxy. The guide now explains how to use a native CLI on a separate free port without disturbing that listener.
+- **Uncertainty and limits:** An independent fresh proxy startup and walkthrough with the revised instructions are pending. The original run is not proof of fresh startup or of all access and operational controls.
 - **Authority:** Karma implemented the approved guide; Mānava retains approval, publication, and merge authority.

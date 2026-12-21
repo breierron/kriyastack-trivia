@@ -46,10 +46,10 @@ Linux directory. You can run `google-cloud-sdk/bin/gcloud` directly without
 
 If the native CLI isn't on your Linux `PATH`, set `gcloud_bin` to its absolute
 path first, for example `gcloud_bin="$HOME/tools/google-cloud-sdk/bin/gcloud"`.
-Verify the CLI version and look for `cloud-run-proxy`
-marked installed in the
-[local component list](https://docs.cloud.google.com/sdk/gcloud/reference/components/list#--only-local-state).
-If missing in an approved user-owned archive install, run
+Verify the CLI version and look for `cloud-run-proxy` in the
+[local component list](https://docs.cloud.google.com/sdk/gcloud/reference/components/list#--only-local-state),
+which shows only installed components. If missing in an approved user-owned
+archive install, run
 `"$gcloud_bin" components install cloud-run-proxy` using Google's
 [component install instructions](https://docs.cloud.google.com/sdk/gcloud/reference/components/install)
 and verify again. If the component manager is unavailable (for example with

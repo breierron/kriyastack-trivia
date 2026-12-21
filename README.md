@@ -78,6 +78,9 @@ owner-reviewed bank or from real players.
 
 ![KARMA कर्म — Karma, lemma karman. Dictionary gloss: action, work, deed, function, duty, practice. A light Wiki and document header using the Karma role icon; project metaphor: ascending steps for approved implementation.](https://raw.githubusercontent.com/breierron/kriyastack/main/assets/headers/karma-wiki-light.svg)
 
+For a backend-only curl demo and test checklist, see the
+[private game API walkthrough](docs/game-api-flow.md).
+
 This optional mode does not change `python -m trivia` or use a local question
 bank. After the private service is deployed, follow Google's
 [Cloud Run proxy prerequisites](https://docs.cloud.google.com/run/docs/authenticating/developers).
